@@ -102,7 +102,7 @@ function addTable() {
 
     <div ref="room" class="room panel" @pointermove="move" @pointerup="up" @pointercancel="up">
       <button v-for="t in d.tables.filter((x) => x.zone === zone)" :key="t.id || t.number" class="table" :class="[t.shape, occupant(t) && `st-${occupant(t).status}`, { conflict: conflicts[t.id] > 1, picked: picked && tablesOf(picked).includes(t.id), edit: editMode }]"
-        :style="{ left: t.x + '%', top: t.y + '%' }" :aria-label="`Table ${t.number}, ${t.seats} places${occupant(t) ? ', ' + occupant(t).name : ', libre'}`"
+        :style="{ left: `calc(${t.x}% - ${t.x * 0.58}px)`, top: `calc(${t.y}% - ${t.y * 0.58}px)` }" :aria-label="`Table ${t.number}, ${t.seats} places${occupant(t) ? ', ' + occupant(t).name : ', libre'}`"
         @pointerdown="down($event, t)" @click="assign(t)">
         <input v-if="editMode" v-model="t.number" class="num-in" aria-label="Numéro de table" @pointerdown.stop />
         <span v-else class="num">{{ t.number }}</span>
