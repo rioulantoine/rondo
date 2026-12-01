@@ -26,7 +26,7 @@ async function load() {
 }
 onMounted(load)
 
-const blank = () => ({ id: null, name: '', pin: '', permissions: [], postes: [], weeklyHours: 35, phone: '', email: '', canBadgeFromPersonalDevice: false, forfaitJour: false, hygieneTrainingDone: false, hygieneTrainingDate: '' })
+const blank = () => ({ id: null, name: '', pin: '', permissions: [], postes: [], weeklyHours: 35, phone: '', email: '', canBadgeFromPersonalDevice: false, forfaitJour: false, hygieneTrainingDone: false, hygieneTrainingDate: '' , nationality: '', dateOfBirth: '', sex: '', jobTitle: '', qualification: '', contractType: '', startDate: '', endDate: '', emergencyContactName: '', emergencyContactPhone: ''})
 function edit(m) {
   form.value = reactive({ ...blank(), ...m, pin: '', hygieneTrainingDate: m.hygieneTrainingDate || '' })
 }
@@ -139,6 +139,23 @@ function setPosition() {
         <label class="check"><input v-model="form.forfaitJour" type="checkbox" /> Cadre au forfait jour (pas de pointage horaire)</label>
         <label class="check"><input v-model="form.hygieneTrainingDone" type="checkbox" /> Formation hygiène suivie</label>
         <label v-if="form.hygieneTrainingDone" class="field date"><span class="caption">Date de la formation</span><input v-model="form.hygieneTrainingDate" type="date" class="input data" /></label>
+      </fieldset>
+
+      <fieldset class="group"><legend class="label">Registre du personnel</legend>
+        <div class="grid2">
+          <label class="field"><span class="caption">Emploi</span><input v-model="form.jobTitle" class="input" /></label>
+          <label class="field"><span class="caption">Qualification</span><input v-model="form.qualification" class="input" /></label>
+          <label class="field"><span class="caption">Contrat</span>
+            <select v-model="form.contractType" class="input"><option value="">—</option><option>CDI</option><option>CDD</option><option>Saisonnier</option><option>Extra</option><option>Apprentissage</option><option>Stage</option></select>
+          </label>
+          <label class="field"><span class="caption">Nationalité</span><input v-model="form.nationality" class="input" /></label>
+          <label class="field"><span class="caption">Date de naissance</span><input v-model="form.dateOfBirth" type="date" class="input" /></label>
+          <label class="field"><span class="caption">Sexe</span><select v-model="form.sex" class="input"><option value="">—</option><option value="F">Femme</option><option value="M">Homme</option></select></label>
+          <label class="field"><span class="caption">Entrée</span><input v-model="form.startDate" type="date" class="input" /></label>
+          <label class="field"><span class="caption">Sortie</span><input v-model="form.endDate" type="date" class="input" /></label>
+          <label class="field"><span class="caption">Contact d’urgence</span><input v-model="form.emergencyContactName" class="input" /></label>
+          <label class="field"><span class="caption">Téléphone d’urgence</span><input v-model="form.emergencyContactPhone" type="tel" class="input" /></label>
+        </div>
       </fieldset>
 
       <div class="row-btns">

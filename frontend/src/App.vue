@@ -65,6 +65,8 @@ async function logout() {
         <div v-if="menuOpen" ref="menuEl" class="menu panel" role="menu">
           <p class="menu-name">{{ session.person.name }}<span class="caption">{{ session.person.owner ? 'Responsable' : session.restaurant?.name }}</span></p>
           <RouterLink v-if="session.person.owner" role="menuitem" class="btn btn-ghost" to="/equipe" @click="menuOpen = false">Équipe et accès</RouterLink>
+          <RouterLink v-if="session.person.owner" role="menuitem" class="btn btn-ghost" to="/registre-personnel" @click="menuOpen = false">Registre du personnel</RouterLink>
+          <RouterLink role="menuitem" class="btn btn-ghost" to="/rh" @click="menuOpen = false">{{ session.person.owner || session.person.perms.includes('incidents') || session.person.perms.includes('absences') ? 'Ressources humaines' : 'Mes fiches' }}</RouterLink>
           <button role="menuitem" class="btn btn-ghost" @click="switchPerson">Changer de personne</button>
           <button role="menuitem" class="btn btn-ghost" @click="logout">Changer d'établissement</button>
         </div>
