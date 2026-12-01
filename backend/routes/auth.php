@@ -62,7 +62,7 @@ Flight::route('POST /api/password-reset', function () {
 
 Flight::route('GET /api/identities', function () {
     $code = App::code();
-    Flight::json(array_map(fn($m) => ['id' => $m['id'], 'name' => $m['name'], 'postes' => $m['postes']], Team::all(App::store(), $code)));
+    Flight::json(array_map(fn($m) => ['id' => $m['id'], 'name' => $m['name'], 'postes' => $m['postes'], 'photo' => $m['photoThumb'] ?? null], Team::all(App::store(), $code)));
 });
 
 Flight::route('POST /api/identity', function () {

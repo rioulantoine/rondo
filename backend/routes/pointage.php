@@ -23,7 +23,7 @@ Flight::route('GET /api/pointage', function () {
     $members = array_map(function ($m) use ($events) {
         $day = Pointage::dayEvents($events, $m['id'], Clock::today());
         $arrival = current(array_filter($day, fn($e) => $e['type'] === 'arrivee'));
-        return ['id' => $m['id'], 'name' => $m['name'], 'forfaitJour' => !empty($m['forfaitJour']),
+        return ['id' => $m['id'], 'name' => $m['name'], 'photo' => $m['photoThumb'] ?? null, 'forfaitJour' => !empty($m['forfaitJour']),
             'status' => Pointage::status($day), 'since' => $day ? end($day)['ts'] : null, 'arrivedAt' => $arrival['ts'] ?? null];
     }, Team::all($s, $code));
     $settings = $s->get("config:$code:pointageSettings") ?: ['pauseEnabled' => false];
