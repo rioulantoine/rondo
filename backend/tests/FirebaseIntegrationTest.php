@@ -50,6 +50,22 @@ class FirebaseIntegrationTest extends TestCase
         $this->assertSame(['lat' => 1, 'lng' => 2], json_decode($d['fields']['value']['stringValue'], true)['location']);
     }
 
+    public function testOperationsGroupeesPourLesSauvegardes(): void
+    {
+        $code = 'it' . uniqid();
+        $this->fs->set("config:$code:team", [['name' => 'Léa']]);
+        $this->fs->set("log:$code:cuisine:temp:2020-01", [['value' => 3]]);
+        $keys = $this->fs->indexKeys($code);
+        $this->assertEqualsCanonicalizing(["config:$code:team", "log:$code:cuisine:temp:2020-01"], $keys);
+        $raw = $this->fs->rawGetMany([...$keys, "config:$code:absent"]);
+        $this->assertCount(2, $raw);
+        $this->fs->rawWriteMany(["backup:$code:2026-12-01:config:$code:team" => $raw["config:$code:team"], "log:$code:cuisine:temp:2020-01" => null]);
+        $this->assertSame([['name' => 'Léa']], $this->fs->get("backup:$code:2026-12-01:config:$code:team"));
+        $this->assertNull($this->fs->get("log:$code:cuisine:temp:2020-01"));
+        $this->fs->unindex($code, ["log:$code:cuisine:temp:2020-01"]);
+        $this->assertSame(["config:$code:team"], $this->fs->indexKeys($code));
+    }
+
     private function rawKeyIndex(string $code): array
     {
         [, $d] = \Rondo\Http::send('GET', 'http://' . getenv('FIRESTORE_EMULATOR_HOST') . "/v1/projects/demo-rondo/databases/(default)/documents/checkTaCuisineData/keyIndex:$code", ['Authorization: Bearer owner']);

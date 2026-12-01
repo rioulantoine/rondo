@@ -110,4 +110,54 @@ class Firestore implements Store
         }
         return $this->request('POST', $this->base . ':commit', ['writes' => $writes]);
     }
+
+    // ---------- opérations groupées sur les documents bruts (sauvegardes, export, purge, format v1) ----------
+
+    /** Clés de l'établissement tenues dans keyIndex:{code} (tableau Firestore « keys »). */
+    public function indexKeys(string $code): array
+    {
+        [$status, $data] = $this->request('GET', $this->url("keyIndex:$code"));
+        if ($status === 404) return [];
+        if ($status !== 200) throw new StoreException('Lecture de l’index impossible.', $status);
+        return array_column($data['fields']['keys']['arrayValue']['values'] ?? [], 'stringValue');
+    }
+
+    /** @return array<string,array> clé => champs Firestore bruts, pour les documents qui existent */
+    public function rawGetMany(array $keys): array
+    {
+        $out = [];
+        $prefix = strlen($this->docName(''));
+        foreach (array_chunk($keys, 100) as $chunk) {
+            [$status, $data] = $this->request('POST', $this->base . ':batchGet', ['documents' => array_map(fn($k) => $this->docName($k), $chunk)]);
+            if ($status !== 200) throw new StoreException('Lecture groupée impossible.', $status);
+            foreach ($data as $item) {
+                if (!isset($item['found'])) continue;
+                $id = substr($item['found']['name'], $prefix);
+                $out[str_replace('~', '/', rawurldecode($id))] = $item['found']['fields'] ?? [];
+            }
+        }
+        return $out;
+    }
+
+    /** @param array<string,array|null> $docs clé => champs bruts (null : supprimer) */
+    public function rawWriteMany(array $docs): void
+    {
+        foreach (array_chunk($docs, 450, true) as $chunk) {
+            $writes = [];
+            foreach ($chunk as $key => $fields) $writes[] = $fields === null ? ['delete' => $this->docName($key)] : ['update' => ['name' => $this->docName($key), 'fields' => (object) $fields]];
+            [$status, $data] = $this->request('POST', $this->base . ':commit', ['writes' => $writes]);
+            if ($status !== 200) throw new StoreException($data['error']['message'] ?? 'Écriture groupée impossible.', $status);
+        }
+    }
+
+    /** Retire des clés de keyIndex:{code} (après une purge). */
+    public function unindex(string $code, array $keys): void
+    {
+        if (!$keys) return;
+        $this->request('POST', $this->base . ':commit', ['writes' => [[
+            'update' => ['name' => $this->docName("keyIndex:$code"), 'fields' => ['updatedAt' => ['stringValue' => Clock::iso()]]],
+            'updateMask' => ['fieldPaths' => ['updatedAt']],
+            'updateTransforms' => [['fieldPath' => 'keys', 'removeAllFromArray' => ['values' => array_map(fn($k) => ['stringValue' => $k], $keys)]]],
+        ]]]);
+    }
 }
