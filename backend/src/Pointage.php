@@ -72,7 +72,7 @@ final class Pointage
      */
     public static function build(array $monthEvents, array $member, string $type, array $shifts, array $opts = []): array
     {
-        $now = Clock::now();
+        $now = $opts['at'] ?? Clock::now(); // heure de l'appareil pour un badgeage fait hors connexion
         $date = $now->format('Y-m-d');
         $day = self::dayEvents($monthEvents, $member['id'], $date);
         $first = explode(' ', trim($member['name']))[0];
@@ -97,6 +97,7 @@ final class Pointage
         }
 
         $event = ['id' => App::id('pt'), 'memberId' => $member['id'], 'name' => $member['name'], 'type' => $type, 'ts' => Clock::iso($now)];
+        if (isset($opts['at'])) $event += ['offline' => true, 'receivedAt' => Clock::iso()];
         if (isset($opts['lat'], $opts['lng']) && is_numeric($opts['lat']) && is_numeric($opts['lng'])) {
             $event['location'] = ['lat' => (float) $opts['lat'], 'lng' => (float) $opts['lng']];
             if (!empty($opts['restaurantLocation'])) {
@@ -124,5 +125,38 @@ final class Pointage
             }
         }
         return $event;
+    }
+
+    /**
+     * Récapitulatif d'une journée : heures d'arrivée et de départ, temps travaillé (pauses déduites),
+     * et alertes du Code du travail (plus de 10 h, plus de 6 h sans pause de 20 min).
+     */
+    public static function daySummary(array $dayEvents): array
+    {
+        $worked = $pause = 0;
+        $in = $pauseStart = null;
+        $first = $last = null;
+        $longestStretch = $stretch = 0;
+        $prevEnd = null;
+        foreach ($dayEvents as $e) {
+            $t = (new \DateTimeImmutable($e['ts']))->getTimestamp() / 60;
+            if ($e['type'] === 'arrivee') { $in = $t; $first ??= $e['ts']; $stretch = 0; $prevEnd = $t; }
+            elseif ($e['type'] === 'pause_debut' && $in !== null) { $pauseStart = $t; $stretch += $t - $prevEnd; $longestStretch = max($longestStretch, $stretch); }
+            elseif ($e['type'] === 'pause_fin' && $pauseStart !== null) { $p = $t - $pauseStart; $pause += $p; if ($p >= 20) $stretch = 0; $prevEnd = $t; $pauseStart = null; }
+            elseif ($e['type'] === 'depart' && $in !== null) {
+                if ($pauseStart !== null) { $pause += $t - $pauseStart; $pauseStart = null; } else $stretch += $t - $prevEnd;
+                $longestStretch = max($longestStretch, $stretch);
+                $worked += $t - $in;
+                $in = null;
+                $last = $e['ts'];
+            }
+        }
+        $worked = (int) round($worked - $pause);
+        $alerts = [];
+        if ($worked > Planning::MAX_DAILY_MIN) $alerts[] = 'Plus de 10 h de travail';
+        if ($longestStretch > 6 * 60) $alerts[] = 'Plus de 6 h sans pause de 20 min';
+        if ($in !== null) $alerts[] = 'Départ non pointé';
+        $jour = (bool) array_filter($dayEvents, fn($e) => $e['type'] === 'jour_travaille');
+        return ['first' => $first, 'last' => $last, 'workedMin' => max(0, $worked), 'pauseMin' => (int) round($pause), 'alerts' => $alerts, 'forfaitJour' => $jour];
     }
 }

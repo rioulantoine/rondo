@@ -65,4 +65,22 @@ class PointageTest extends TestCase
         $events = [Pointage::build([], $cadre, 'jour_travaille', [])];
         $this->assertSame('jour_deja_enregistre', Pointage::build($events, $cadre, 'jour_travaille', [])['error']);
     }
+
+    public function testRecapitulatifDuneJournee(): void
+    {
+        $e = fn($type, $hm) => ['type' => $type, 'ts' => Clock::iso(new DateTimeImmutable("2026-11-15 $hm", new DateTimeZone('Europe/Paris')))];
+        $r = Pointage::daySummary([$e('arrivee', '09:00'), $e('pause_debut', '12:00'), $e('pause_fin', '12:30'), $e('depart', '15:30')]);
+        $this->assertSame([360, 30, []], [$r['workedMin'], $r['pauseMin'], $r['alerts']]);
+        $long = Pointage::daySummary([$e('arrivee', '08:00'), $e('depart', '19:00')]);
+        $this->assertSame(['Plus de 10 h de travail', 'Plus de 6 h sans pause de 20 min'], $long['alerts']);
+        $this->assertSame(['Départ non pointé'], Pointage::daySummary([$e('arrivee', '18:00')])['alerts']);
+    }
+
+    public function testBadgeageHorsConnexion(): void
+    {
+        $this->at('10:00');
+        $e = Pointage::build([], $this->lea, 'arrivee', $this->shifts, ['at' => new DateTimeImmutable('2026-11-15 09:02', new DateTimeZone('Europe/Paris'))]);
+        $this->assertSame('2026-11-15T08:02:00.000Z', $e['ts']);
+        $this->assertTrue($e['offline']);
+    }
 }
