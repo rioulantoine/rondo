@@ -81,25 +81,24 @@ Contre la base réelle : `npm run backend`, avec les variables `FIREBASE_PROJECT
 
 ## Avancement
 
-| Module du cahier des charges | État |
+Toutes les fonctions du cahier des charges de la v1 sont portées en v2.
+
+| Module | Contenu |
 |---|---|
-| Connexion, création d'établissement, mot de passe oublié, choix de la personne et code PIN | Fait |
-| Hygiène : températures, tâches, traçabilité et DLC, navigation par mois | Fait |
-| Rapport PDF de contrôle sanitaire | Fait |
-| Pointage : arrivée, départ, pauses, forfait jour, hors planning, signature, position, tablette | Fait |
-| Accueil : alertes, messages, service du jour, validations | Fait |
-| Planning : semaine, créneaux, publication, alertes légales, planning personnel | Fait |
-| Équipe, photos de profil, accès, réglages du pointage | Fait |
-| Réservation : page publique, annulation, liste du jour | Fait |
-| Application installable, ouverture hors ligne, mise à jour | Fait |
-| Pages légales | Fait (identité de l'éditeur à compléter) |
-| Hygiène : photos et non-conformités, allergènes, étiquettes 60 × 40 mm | À faire |
-| Pointage : file hors ligne, correction des heures, feuilles d'heures signées | À faire |
-| Planning : modèle de semaine, génération automatique, échanges de shifts, export agenda | À faire |
-| Ressources humaines : incidents, absences, registre du personnel | À faire |
-| Pourboires, export comptable, tendances | À faire |
-| Réservation : plan de salle, fiches clients, statistiques, réglages, e-mails | À faire |
-| Couleurs par établissement, sauvegardes, export complet, durée de conservation | À faire |
+| Comptes | Connexion, création d'établissement, mot de passe oublié, choix de la personne et code PIN |
+| Hygiène | Températures, tâches, traçabilité et DLC, photos et non-conformités, allergènes de la carte, étiquettes 60 × 40 mm, rapport PDF |
+| Pointage | Arrivée, départ, pauses, forfait jour, hors planning, signature, position, tablette, pointage hors connexion, correction des heures, feuilles d'heures signées et contresignées, archives |
+| Planning | Semaine, publication, alertes légales, semaine type, génération automatique, échanges de créneaux, export vers les agendas |
+| Ressources humaines | Incidents et renvois, absences justifiées (avec justificatif) et non justifiées, registre unique du personnel, fiches de chaque salarié |
+| Finances | Répartition des pourboires, export mensuel pour la comptable, tendances |
+| Réservation | Page client, annulation, service du jour, plan de salle, fiches clients et fidélité, statistiques, réglages, e-mails de confirmation |
+| Établissement | Équipe, photos, accès, couleurs du restaurant, sauvegardes quotidiennes, restauration, export complet, durée de conservation |
+| Application | Installable, ouverture hors ligne, mise à jour, pages légales |
+
+Différences avec la v1 :
+- **Pointage hors connexion** : les badgeages sont gardés en mémoire tant que la page reste ouverte (la v1 les écrivait sur l'appareil). Le code PIN n'est ainsi jamais stocké sur la tablette.
+- **E-mails** : ils partent du serveur avec la clé publique EmailJS. L'option « API pour applications hors navigateur » doit être activée dans le compte EmailJS.
+- **Écrans provisoires** : « Diagnostic » et « Mode démo » ne sont pas repris ; la démonstration passe par les émulateurs (`npm run seed`).
 
 Les raccourcis assumés sont signalés dans le code : `grep -rn "shortcut:" backend frontend/src`.
 
