@@ -29,10 +29,23 @@ function team_member(array $b, ?array $current, array $team): array
         'forfaitJour' => !empty($b['forfaitJour']),
         'hygieneTrainingDone' => !empty($b['hygieneTrainingDone']),
         'hygieneTrainingDate' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($b['hygieneTrainingDate'] ?? '')) ? $b['hygieneTrainingDate'] : null,
-    ]);
+    ], team_register($b));
     unset($m['zone']); // ancien format v1, remplacé par permissions
     if ($pin !== '') { $m['pin'] = $pin; $m['failedPinAttempts'] = 0; $m['pinLockedUntil'] = null; }
     return $m;
+}
+
+/** Registre unique du personnel (champs v1). */
+function team_register(array $b): array
+{
+    $txt = fn($k, $n = 120) => mb_substr(trim((string) ($b[$k] ?? '')), 0, $n);
+    $date = fn($k) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($b[$k] ?? '')) ? $b[$k] : null;
+    return [
+        'nationality' => $txt('nationality', 60), 'dateOfBirth' => $date('dateOfBirth'), 'sex' => in_array($b['sex'] ?? '', ['F', 'M'], true) ? $b['sex'] : '',
+        'jobTitle' => $txt('jobTitle'), 'qualification' => $txt('qualification'), 'contractType' => $txt('contractType', 40),
+        'startDate' => $date('startDate'), 'endDate' => $date('endDate'),
+        'emergencyContactName' => $txt('emergencyContactName'), 'emergencyContactPhone' => $txt('emergencyContactPhone', 30),
+    ];
 }
 
 Flight::route('GET /api/equipe', function () {
