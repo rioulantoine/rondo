@@ -72,10 +72,11 @@ button, [role="button"], .btn {
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 20px; color: var(--ink-soft); }
 .check input { width: 20px; height: 20px; accent-color: var(--sea-deep); margin: 0; flex: none; }
 
-/* ---------- états : un point de couleur et le mot, pas de pastille ---------- */
-.state { display: inline-flex; align-items: center; gap: 7px; font: 600 13px/20px var(--font-ui); }
-.state::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
-.state:has(> svg)::before { display: none; }
+/* ---------- états : étiquette arrondie, toujours un mot (la couleur seule ne suffit pas) ---------- */
+.state { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font: 600 13px/18px var(--font-ui); white-space: nowrap;
+  /* fond tiré de la couleur du texte : reste visible sur une ligne déjà teintée */
+  background: color-mix(in srgb, currentColor 14%, var(--sand)); }
+.state svg { flex: none; }
 .state-ok { color: var(--ok); }
 .state-warn { color: var(--warn); }
 .state-alert { color: var(--alert); }
