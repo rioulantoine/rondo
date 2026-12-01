@@ -1,7 +1,9 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { UserPlus, MapPin } from 'lucide-vue-next'
-import { api, initials } from '../api'
+import { api } from '../api'
+import { resizePhoto } from '../photo'
+import AppAvatar from '../components/AppAvatar.vue'
 import { toast } from '../toast'
 
 const PERMS = {
@@ -27,6 +29,31 @@ onMounted(load)
 const blank = () => ({ id: null, name: '', pin: '', permissions: [], postes: [], weeklyHours: 35, phone: '', email: '', canBadgeFromPersonalDevice: false, forfaitJour: false, hygieneTrainingDone: false, hygieneTrainingDate: '' })
 function edit(m) {
   form.value = reactive({ ...blank(), ...m, pin: '', hygieneTrainingDate: m.hygieneTrainingDate || '' })
+}
+
+/** Photo de profil : réduite dans le navigateur, puis envoyée (fiche existante seulement). */
+async function setPhoto(e) {
+  const file = e.target.files?.[0]
+  e.target.value = ''
+  if (!file) return
+  try {
+    const { full, thumb } = await resizePhoto(file)
+    const r = await api(`/equipe/${form.value.id}/photo`, { method: 'PUT', body: { full, thumb, fileName: file.name } })
+    form.value.photoThumb = r.photo
+    toast('Photo enregistrée.')
+    load()
+  } catch (err) {
+    toast(err.message, 'alert')
+  }
+}
+async function removePhoto() {
+  try {
+    await api(`/equipe/${form.value.id}/photo`, { method: 'DELETE' })
+    form.value.photoThumb = null
+    load()
+  } catch (err) {
+    toast(err.message, 'alert')
+  }
 }
 
 async function save() {
@@ -85,6 +112,12 @@ function setPosition() {
     <Transition name="open">
     <form v-if="form" class="panel pad stack" @submit.prevent="save">
       <h2>{{ form.id ? form.name : 'Nouvelle personne' }}</h2>
+      <div v-if="form.id" class="photo">
+        <AppAvatar :name="form.name" :photo="form.photoThumb" :size="72" />
+        <label class="btn btn-secondary btn-sm">Choisir une photo<input type="file" accept="image/*" class="visually-hidden" @change="setPhoto" /></label>
+        <button v-if="form.photoThumb" type="button" class="btn btn-ghost btn-sm" @click="removePhoto">Retirer</button>
+      </div>
+      <p v-else class="caption">La photo s’ajoute une fois la fiche enregistrée.</p>
       <div class="grid2">
         <label class="field"><span class="label">Nom</span><input v-model="form.name" class="input" autocomplete="off" required /></label>
         <label class="field"><span class="label">{{ form.id ? 'Nouveau PIN (vide = inchangé)' : 'Code PIN' }}</span>
@@ -120,7 +153,7 @@ function setPosition() {
     <ul v-if="d" class="register panel list">
       <li v-for="m in d.members" :key="m.id">
         <button class="member" @click="edit(m)">
-          <span class="visa">{{ initials(m.name) }}</span>
+          <AppAvatar :name="m.name" :photo="m.photoThumb" :size="44" />
           <span class="grow txt">
             <span class="name">{{ m.name }}</span>
             <span class="caption">{{ m.postes.map((p) => POSTES[p]).join(', ') || 'Aucun poste' }}<template v-if="m.weeklyHours">, <span class="data">{{ m.weeklyHours }} h</span></template></span>
@@ -150,6 +183,7 @@ function setPosition() {
 .head { display: flex; justify-content: space-between; align-items: center; }
 .pad { padding: 16px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.photo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .group { border: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .group legend { margin-bottom: 10px; font-weight: 600; }
 .date { max-width: 220px; margin-left: 30px; }
