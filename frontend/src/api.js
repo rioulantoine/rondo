@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { applyTheme } from './theme'
 
 export class ApiError extends Error {
   constructor(message, status, code) {
@@ -36,6 +37,7 @@ export const session = reactive({ ready: false, restaurant: null, person: null }
 export async function loadSession() {
   try {
     Object.assign(session, await api('/session'))
+    if (session.restaurant) applyTheme(session.restaurant.theme)
   } catch {
     // hors ligne au démarrage : on garde ce qu'on avait
   }

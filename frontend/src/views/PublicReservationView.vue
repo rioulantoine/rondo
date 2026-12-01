@@ -3,6 +3,7 @@ import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Minus, Plus, CircleCheck } from 'lucide-vue-next'
 import { api } from '../api'
+import { applyTheme } from '../theme'
 import { todayParis } from '../format'
 import RondoLogo from '../components/RondoLogo.vue'
 
@@ -28,6 +29,7 @@ const cancelUrl = computed(() => done.value && `${location.origin}/r/${code}?ann
 onMounted(async () => {
   try {
     resto.value = await api(`/public/${code}`)
+    applyTheme(resto.value.theme) // la page client prend les couleurs du restaurant
     document.title = `Réserver chez ${resto.value.name}`
     const t = route.query.annuler
     if (t) {

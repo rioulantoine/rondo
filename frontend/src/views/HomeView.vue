@@ -20,7 +20,11 @@ async function load() {
     error.value = e.message
   }
 }
-onMounted(load)
+onMounted(() => {
+  load()
+  // sauvegarde automatique : une par jour au plus, au premier passage du responsable (règle v1)
+  if (session.person.owner) api('/donnees/sauvegarde', { method: 'POST', body: { auto: true } }).catch(() => {})
+})
 
 const badge = computed(() => {
   const me = d.value?.me
