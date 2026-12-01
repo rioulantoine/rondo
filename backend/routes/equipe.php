@@ -95,3 +95,34 @@ Flight::route('PUT /api/reglages/pointage', function () {
     }
     Flight::json(['ok' => true]);
 });
+
+/** Photo de profil, au format v1 : miniature dans la fiche équipe, grande image dans son propre document. */
+Flight::route('PUT /api/equipe/@id/photo', function (string $id) {
+    $code = App::code();
+    App::owner();
+    $b = App::body();
+    $thumb = (string) ($b['thumb'] ?? '');
+    $full = (string) ($b['full'] ?? '');
+    $ok = fn($d, $max) => preg_match('#^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$#', $d) && strlen($d) <= $max;
+    if (!$ok($thumb, 60000) || !$ok($full, 600000)) App::fail(422, 'Photo illisible ou trop lourde.');
+    $meta = ['fileName' => mb_substr((string) ($b['fileName'] ?? 'photo.jpg'), 0, 120), 'uploadedAt' => Clock::iso()];
+    $found = false;
+    App::store()->mutate(Team::key($code), function ($team) use ($id, $thumb, $meta, &$found) {
+        foreach ($team as &$m) if (($m['id'] ?? null) === $id) { $m['photoThumb'] = $thumb; $m['photoMeta'] = $meta; $found = true; }
+        return $team;
+    }, []);
+    if (!$found) App::fail(404, 'Personne introuvable.');
+    App::store()->set("config:$code:employeePhoto:$id", ['dataUrl' => $full] + $meta);
+    Flight::json(['photo' => $thumb]);
+});
+
+Flight::route('DELETE /api/equipe/@id/photo', function (string $id) {
+    $code = App::code();
+    App::owner();
+    App::store()->mutate(Team::key($code), function ($team) use ($id) {
+        foreach ($team as &$m) if (($m['id'] ?? null) === $id) { $m['photoThumb'] = null; $m['photoMeta'] = null; }
+        return $team;
+    }, []);
+    App::store()->set("config:$code:employeePhoto:$id", null);
+    Flight::json(['photo' => null]);
+});
