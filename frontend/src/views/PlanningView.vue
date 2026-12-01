@@ -1,7 +1,8 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { ChevronLeft, ChevronRight, Plus, Send, Scale } from 'lucide-vue-next'
-import { api, initials } from '../api'
+import { ChevronLeft, ChevronRight, Plus, Send, Scale, Wand2, CalendarPlus, ArrowLeftRight, LayoutTemplate } from 'lucide-vue-next'
+import { api, initials, session } from '../api'
+import { downloadIcs } from '../agenda'
 import { todayParis } from '../format'
 import { toast } from '../toast'
 
@@ -81,6 +82,37 @@ async function remove() {
     busy.value = false
   }
 }
+const warnings = ref([])
+async function generate() {
+  if (d.value.shifts.length && !confirm('Les créneaux déjà saisis pour cette semaine seront remplacés par ceux du modèle. Continuer ?')) return
+  busy.value = true
+  try {
+    const r = await api(`/planning/generation?semaine=${d.value.week}`, { method: 'POST' })
+    warnings.value = r.warnings
+    await load()
+    toast(`${r.count} créneaux générés. Relis-les avant de publier.`)
+  } catch (e) {
+    toast(e.message, 'alert')
+  } finally {
+    busy.value = false
+  }
+}
+/** Mes créneaux publiés des quatre prochaines semaines, vers l'agenda du téléphone. */
+async function exportAgenda() {
+  try {
+    const all = []
+    for (let i = 0; i < 4; i++) {
+      const t = new Date(d.value.week + 'T12:00:00Z')
+      t.setUTCDate(t.getUTCDate() + 7 * i)
+      all.push(...(await api(`/planning?semaine=${t.toISOString().slice(0, 10)}`)).shifts)
+    }
+    if (!all.length) return toast('Aucun créneau publié sur les quatre prochaines semaines.', 'alert')
+    downloadIcs(all, session.restaurant.name)
+  } catch (e) {
+    toast(e.message, 'alert')
+  }
+}
+
 async function publish() {
   busy.value = true
   try {
@@ -107,6 +139,21 @@ async function publish() {
     <p v-if="error" class="error-text" role="alert">{{ error }}</p>
 
     <template v-if="d">
+      <div class="tools">
+        <template v-if="d.editor">
+          <RouterLink to="/planning/modele" class="btn btn-secondary btn-sm"><LayoutTemplate :size="18" :stroke-width="1.7" /> Semaine type</RouterLink>
+          <button class="btn btn-secondary btn-sm" :disabled="busy" @click="generate"><Wand2 :size="18" :stroke-width="1.7" /> Générer la semaine</button>
+        </template>
+        <template v-if="!session.person.owner">
+          <button class="btn btn-secondary btn-sm" @click="exportAgenda"><CalendarPlus :size="18" :stroke-width="1.7" /> Ajouter à mon agenda</button>
+          <RouterLink to="/echanges" class="btn btn-secondary btn-sm"><ArrowLeftRight :size="18" :stroke-width="1.7" /> Échanger un créneau</RouterLink>
+        </template>
+        <RouterLink v-else to="/echanges" class="btn btn-ghost btn-sm">Échanges à valider</RouterLink>
+      </div>
+      <ul v-if="warnings.length" class="panel legal">
+        <li v-for="(w, i) in warnings" :key="i"><Scale :size="18" :stroke-width="1.7" /> {{ w }}</li>
+      </ul>
+
       <div v-if="d.editor" class="pub">
         <span v-if="!d.status.published" class="state state-warn">Brouillon, pas encore publié</span>
         <span v-else-if="!d.status.upToDate" class="state state-warn">Modifié depuis la publication</span>
@@ -180,6 +227,7 @@ async function publish() {
 .week-nav { display: flex; align-items: center; gap: 4px; }
 .wk { font-weight: 500; min-width: 11em; text-align: center; }
 .icon { width: 44px; padding: 0; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .pub { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .small { min-height: 44px; font-size: 15px; }
 .legal { list-style: none; margin: 0; padding: 8px 16px; background: var(--warn-bg); border-color: transparent; color: var(--warn); }
