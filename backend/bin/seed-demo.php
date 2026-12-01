@@ -56,4 +56,15 @@ $resa = fn($id, $slot, $party, $first, $last, $status, $notes = '') => ['id' => 
 $resas = [$resa(1, '12:15', 2, 'Claire', 'Morel', 'arrivee'), $resa(2, '12:30', 4, 'Paul', 'Guérin', 'confirmee', 'Anniversaire'), $resa(3, '13:00', 3, 'Nina', 'Faure', 'noshow'), $resa(4, '19:30', 6, 'Marc', 'Durand', 'confirmee', 'Allergie aux fruits à coque')];
 $fs->set("reservation:$code:reservations", $resas);
 $fs->set("reservation:$code:availability", array_map(fn($r) => ['id' => $r['id'], 'tableIds' => [], 'date' => $r['date'], 'slot' => $r['slot'], 'party' => $r['party'], 'status' => $r['status']], $resas));
+// la veille : une journée complète, pour les feuilles d'heures, les pourboires et l'export
+$yest = date('Y-m-d', strtotime('-1 day'));
+$atY = fn(string $hm) => (new DateTimeImmutable("$yest $hm", new DateTimeZone('Europe/Paris')))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.v\Z');
+$ev = fn($id, $mid, $name, $type, $hm) => ['id' => "pty-$id", 'memberId' => $mid, 'name' => $name, 'type' => $type, 'ts' => $atY($hm)];
+$yEvents = [
+    $ev(1, 'm-lea', 'Léa Martin', 'arrivee', '08:57'), $ev(2, 'm-lea', 'Léa Martin', 'pause_debut', '12:00'), $ev(3, 'm-lea', 'Léa Martin', 'pause_fin', '12:30'), $ev(4, 'm-lea', 'Léa Martin', 'depart', '15:04'),
+    $ev(5, 'm-tom', 'Tom Riou', 'arrivee', '17:55'), $ev(6, 'm-tom', 'Tom Riou', 'depart', '23:58'),
+    $ev(7, 'm-hugo', 'Hugo Lambert', 'arrivee', '08:02'), $ev(8, 'm-hugo', 'Hugo Lambert', 'depart', '16:10'),
+];
+$ym = substr($yest, 0, 7);
+$fs->set("log:$code:pointage:$ym", $ym === $m ? [...$yEvents, ...($fs->get("log:$code:pointage:$m") ?: [])] : $yEvents);
 echo "Établissement « sumo-beach » / mot de passe « rondo123 » — PIN Léa 1234, Tom 2345, Hugo 3456\n";
