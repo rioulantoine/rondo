@@ -120,3 +120,9 @@ button, [role="button"], .btn {
 @media (prefers-reduced-motion: reduce) {
   .skeleton::after { animation: none; }
 }
+
+/* impression (fiche allergènes, registres) : seulement le contenu */
+@media print {
+  .bar, .nav, .skip, .toast-zone, .banner, .tabs, .back { display: none !important; }
+  body { background: #FFFFFF; }
+}

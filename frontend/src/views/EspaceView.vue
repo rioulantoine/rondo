@@ -1,23 +1,38 @@
 <script setup>
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ChevronLeft, ChevronRight, Thermometer, ListChecks, Tag, TriangleAlert, Check, Plus } from 'lucide-vue-next'
 import { api, session, initials } from '../api'
 import { num, time, day, monthLabel, shiftMonth, dlcState, daysUntil } from '../format'
 import { toast } from '../toast'
 import RegisterEntry from '../components/RegisterEntry.vue'
+import PhotosTab from '../components/PhotosTab.vue'
+import AllergenesTab from '../components/AllergenesTab.vue'
+import { labelImage } from '../label'
 
 const route = useRoute()
 const router = useRouter()
 const sp = computed(() => route.params.sp)
-const TABS = [
+const TABS = computed(() => [
   { id: 'jour', label: 'Jour' },
   { id: 'temp', label: 'Températures' },
   { id: 'taches', label: 'Tâches' },
   { id: 'trace', label: 'Traçabilité' },
-]
-const tab = computed(() => (TABS.some((t) => t.id === route.query.onglet) ? route.query.onglet : 'jour'))
+  { id: 'photos', label: 'Photos' },
+  ...(sp.value === 'salle' ? [{ id: 'allergenes', label: 'Allergènes' }] : []),
+])
+const tab = computed(() => (TABS.value.some((t) => t.id === route.query.onglet) ? route.query.onglet : 'jour'))
+
+/** Étiquette 60 × 40 mm téléchargée en image (l'impression directe est bloquée en mode application sur iOS). */
+function downloadLabel(e) {
+  const a = document.createElement('a')
+  a.href = labelImage(e, { space: d.value.label, number: e.n })
+  a.download = `etiquette-${e.product.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}.png`
+  a.click()
+}
 const setTab = (id) => router.replace({ query: { ...route.query, onglet: id } })
+// sur téléphone la barre d'onglets défile : l'onglet actif reste toujours visible
+watch(tab, () => nextTick(() => document.querySelector('.tab.on')?.scrollIntoView({ block: 'nearest', inline: 'center' })), { immediate: true })
 
 const d = ref(null)
 const error = ref('')
@@ -267,6 +282,7 @@ async function removeTrace(e) {
           <ul class="register">
             <RegisterEntry v-for="e in monthTraces" :key="e.id" :number="e.n" :title="e.product" :state="!e.removedAt && e.type === 'dlc' && e.date && daysUntil(e.date, d.today) <= 3 ? dlcState(daysUntil(e.date, d.today)).cls : ''"
               :sub="[d.traceTypes[e.type], e.date && 'DLC ' + day(e.date), e.lot && 'lot ' + e.lot, e.supplier, e.temp !== null && e.temp !== undefined && num(e.temp) + ' °C'].filter(Boolean).join(', ')" :staff="e.staff">
+              <template #end><button class="btn btn-ghost btn-sm" :aria-label="`Étiquette de ${e.product}`" @click="downloadLabel(e)">Étiquette</button></template>
               <span v-if="e.removedAt" class="state state-neutral">Retiré</span>
               <span v-else-if="e.type === 'dlc' && e.date && daysUntil(e.date, d.today) <= 3" class="state" :class="`state-${dlcState(daysUntil(e.date, d.today)).cls}`">{{ dlcState(daysUntil(e.date, d.today)).label }}</span>
             </RegisterEntry>
@@ -274,6 +290,9 @@ async function removeTrace(e) {
           <p v-if="!monthTraces.length" class="muted empty">Aucun lot enregistré ce mois-ci. Saisis le numéro de lot d'une livraison pour commencer la traçabilité.</p>
         </div>
       </section>
+
+      <PhotosTab v-if="tab === 'photos'" :key="sp" :sp="sp" />
+      <AllergenesTab v-if="tab === 'allergenes'" />
     </template>
   </div>
 </template>
