@@ -4,6 +4,13 @@ import { ChevronLeft, ChevronRight, Plus, Link2, Users } from 'lucide-vue-next'
 import { api, session } from '../api'
 import { todayParis } from '../format'
 import { toast } from '../toast'
+import SallePlan from '../components/SallePlan.vue'
+import ResaClients from '../components/ResaClients.vue'
+import ResaStats from '../components/ResaStats.vue'
+import ResaReglages from '../components/ResaReglages.vue'
+
+const TABS = [{ id: 'jour', label: 'Service du jour' }, { id: 'plan', label: 'Plan de salle' }, { id: 'clients', label: 'Clients' }, { id: 'stats', label: 'Statistiques' }, { id: 'reglages', label: 'Réglages' }]
+const tab = ref('jour')
 
 const d = ref(null)
 const error = ref('')
@@ -73,14 +80,21 @@ async function copyLink() {
       <h1>Réservations</h1>
       <button class="btn btn-secondary" @click="copyLink"><Link2 :size="18" :stroke-width="1.7" /> Lien client</button>
     </div>
-    <div class="day-nav">
+    <div class="tabs" role="tablist">
+      <button v-for="t in TABS" :key="t.id" role="tab" class="tab" :class="{ on: tab === t.id }" :aria-selected="tab === t.id" @click="tab = t.id">{{ t.label }}</button>
+    </div>
+    <div v-if="tab === 'jour' || tab === 'plan'" class="day-nav">
       <button class="btn btn-ghost icon" aria-label="Jour précédent" @click="shiftDay(-1)"><ChevronLeft :size="20" :stroke-width="1.7" /></button>
       <span class="day">{{ dayLabel }}</span>
       <button class="btn btn-ghost icon" aria-label="Jour suivant" @click="shiftDay(1)"><ChevronRight :size="20" :stroke-width="1.7" /></button>
     </div>
     <p v-if="error" class="error-text" role="alert">{{ error }}</p>
+    <SallePlan v-if="tab === 'plan'" :key="date" :date="date" />
+    <ResaClients v-if="tab === 'clients'" />
+    <ResaStats v-if="tab === 'stats'" />
+    <ResaReglages v-if="tab === 'reglages' && d" :config="d.config" @saved="(c) => (d.config = c)" />
 
-    <template v-if="d">
+    <template v-if="d && tab === 'jour'">
       <div class="sum">
         <span><Users :size="18" :stroke-width="1.7" /> <span class="data">{{ covers }}</span> couverts pour <span class="data">{{ active.length }}</span> tables</span>
         <button v-if="!form" class="btn btn-primary small" @click="form = reactive({ slot: d.slots[0], party: 2, firstName: '', lastName: '', phone: '', notes: '' })"><Plus :size="18" :stroke-width="1.7" /> Ajouter</button>
@@ -127,6 +141,9 @@ async function copyLink() {
 
 <style scoped>
 .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tabs { display: flex; gap: 4px; padding: 4px; background: var(--sand-dark); border: 1px solid var(--line); border-radius: var(--r-m); overflow-x: auto; scrollbar-width: none; }
+.tab { flex: 1 0 auto; min-height: 44px; padding: 0 12px; border: none; border-radius: var(--r-s); background: transparent; color: var(--ink-soft); font-weight: 500; font-size: 15px; }
+.tab.on { background: var(--sand); color: var(--sea-deep); font-weight: 600; box-shadow: 0 1px 2px rgb(28 42 74 / .08); }
 .day-nav { display: flex; align-items: center; gap: 4px; }
 .day { flex: 1; text-align: center; font-weight: 600; }
 .day::first-letter { text-transform: uppercase; }

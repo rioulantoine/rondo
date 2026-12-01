@@ -19,7 +19,7 @@ const routes = [
   { path: '/ma-feuille', component: () => import('./views/MaFeuilleView.vue'), meta: { shell: true } },
   { path: '/finances', component: () => import('./views/FinancesView.vue'), meta: { shell: true, wide: true } },
   { path: '/equipe', component: () => import('./views/EquipeView.vue'), meta: { shell: true, owner: true } },
-  { path: '/reservations', component: () => import('./views/ReservationsView.vue'), meta: { shell: true, perm: 'reservation' } },
+  { path: '/reservations', component: () => import('./views/ReservationsView.vue'), meta: { shell: true, perm: 'reservation', wide: true } },
   { path: '/r/:code', component: () => import('./views/PublicReservationView.vue'), meta: { public: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
