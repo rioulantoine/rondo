@@ -102,6 +102,63 @@ final class Reservation
     }
 }
 
+/** Fichier client et fidélité (formats v1 : reservation:{code}:customers, config.loyalty). */
+final class Customers
+{
+    public static function digits(string $p): string
+    {
+        return preg_replace('/\D/', '', $p);
+    }
+
+    /** Rattache une réservation à sa fiche client (par téléphone, sinon e-mail), ou en crée une. */
+    public static function link(array &$customers, array $resa, string $source): string
+    {
+        $phone = self::digits($resa['phone'] ?? '');
+        $email = mb_strtolower(trim($resa['email'] ?? ''));
+        if (str_ends_with($email, '.invalid')) $email = '';
+        foreach ($customers as &$c) {
+            if ((strlen($phone) >= 6 && self::digits($c['phone'] ?? '') === $phone) || ($email !== '' && mb_strtolower(trim($c['email'] ?? '')) === $email)) {
+                $c = ['firstName' => $resa['firstName'] ?: $c['firstName'], 'lastName' => $resa['lastName'] ?: $c['lastName'], 'phone' => $resa['phone'] ?: $c['phone'],
+                    'email' => $email ?: $c['email'], 'reservationCount' => ($c['reservationCount'] ?? 0) + 1, 'lastVisitAt' => $resa['date'], 'updatedAt' => Clock::iso()] + $c;
+                $c['name'] = trim("{$c['firstName']} {$c['lastName']}") ?: ($c['name'] ?? 'Client');
+                return $c['id'];
+            }
+        }
+        $c = ['id' => App::id('c'), 'firstName' => $resa['firstName'] ?? '', 'lastName' => $resa['lastName'] ?? '', 'name' => $resa['name'] ?? 'Client',
+            'phone' => $resa['phone'] ?? '', 'email' => $email, 'notes' => '', 'reservationCount' => 1, 'source' => $source,
+            'createdAt' => Clock::iso(), 'updatedAt' => Clock::iso(), 'lastVisitAt' => $resa['date']];
+        $customers[] = $c;
+        return $c['id'];
+    }
+
+    public static function loyalty(array $c, ?array $cfg): ?array
+    {
+        if (!$cfg || empty($cfg['enabled']) || empty($cfg['visitsRequired'])) return null;
+        $progress = ($c['reservationCount'] ?? 0) - ($c['loyaltyRedeemed'] ?? 0) * $cfg['visitsRequired'];
+        return ['progress' => $progress, 'required' => (int) $cfg['visitsRequired'], 'eligible' => $progress >= $cfg['visitsRequired'], 'reward' => $cfg['reward'] ?? ''];
+    }
+}
+
+/** Envoi d'e-mails par EmailJS, côté serveur (la v1 l'appelait depuis le navigateur). */
+final class Mailer
+{
+    /** @return bool envoyé ; un échec n'empêche jamais la réservation. */
+    public static function send(array $cfg, string $templateId, array $params): bool
+    {
+        if (empty($cfg['emailjsServiceId']) || $templateId === '' || empty($cfg['emailjsPublicKey'])) return false;
+        try {
+            [$status] = Http::send('POST', 'https://api.emailjs.com/api/v1.0/email/send', ['Content-Type: application/json'], [
+                'service_id' => $cfg['emailjsServiceId'], 'template_id' => $templateId, 'user_id' => $cfg['emailjsPublicKey'],
+                'template_params' => $params,
+            ]);
+            return $status === 200;
+        } catch (\Throwable $e) {
+            error_log('EmailJS : ' . $e->getMessage());
+            return false;
+        }
+    }
+}
+
 /** Limite de débit très simple par adresse IP (fichier temporaire), contre le spam de la page publique. */
 final class RateLimit
 {

@@ -44,4 +44,19 @@ class ReservationTest extends TestCase
         $this->assertArrayHasKey('error', Reservation::build(['date' => '2026-11-14'] + $ok, $this->config));
         $this->assertArrayHasKey('error', Reservation::build(['email' => 'pas-un-mail'] + $ok, $this->config));
     }
+
+    public function testFichierClientEtFidelite(): void
+    {
+        $list = [];
+        $r = ['firstName' => 'Ana', 'lastName' => 'Petit', 'name' => 'Ana Petit', 'phone' => '06 11 22 33 44', 'email' => 'ana@example.com', 'date' => '2026-11-16'];
+        $id = \Rondo\Customers::link($list, $r, 'online');
+        $this->assertSame($id, \Rondo\Customers::link($list, ['phone' => '0611223344', 'email' => '', 'firstName' => '', 'lastName' => '', 'date' => '2026-11-20'] + $r, 'staff'));
+        $this->assertCount(1, $list);
+        $this->assertSame(2, $list[0]['reservationCount']);
+        $this->assertSame('Ana Petit', $list[0]['name']);
+        $cfg = ['enabled' => true, 'visitsRequired' => 2, 'reward' => 'Un dessert offert'];
+        $this->assertTrue(\Rondo\Customers::loyalty($list[0], $cfg)['eligible']);
+        $this->assertFalse(\Rondo\Customers::loyalty(['loyaltyRedeemed' => 1] + $list[0], $cfg)['eligible']);
+        $this->assertNull(\Rondo\Customers::loyalty($list[0], ['enabled' => false]));
+    }
 }
