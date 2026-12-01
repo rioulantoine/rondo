@@ -33,6 +33,8 @@ const badge = computed(() => {
 const todo = computed(() => {
   if (!d.value) return []
   const out = []
+  const sheet = d.value.me?.pendingSheet
+  if (sheet) out.push({ key: 'sheet', to: '/ma-feuille', cls: 'warn', title: 'Feuille d’heures à signer', sub: sheet.periodLabel })
   for (const s of d.value.spaces) {
     for (const t of s.tempAlerts) out.push({ key: t.id, sp: s.space, cls: 'alert', title: `${t.equipmentName} hors bornes`, sub: `${s.label}, ${num(t.value)} °C à ${time(t.ts)}` })
     for (const a of s.dlcAlerts) {
@@ -78,7 +80,7 @@ async function validate(e) {
       <!-- à traiter -->
       <ul v-if="todo.length" class="register panel pad">
         <li v-for="t in todo" :key="t.key" :class="`bleed tone-${t.cls}`">
-          <RouterLink :to="`/registres/${t.sp}`" class="row link">
+          <RouterLink :to="t.to || `/registres/${t.sp}`" class="row link">
             <TriangleAlert :size="20" :stroke-width="1.7" :class="`ico-${t.cls}`" />
             <span class="grow"><span class="title">{{ t.title }}</span><span class="caption">{{ t.sub }}</span></span>
             <ChevronRight :size="18" :stroke-width="1.7" class="chev" />

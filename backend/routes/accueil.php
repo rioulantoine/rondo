@@ -19,6 +19,7 @@ Flight::route('GET /api/accueil', function () {
         $me = [
             'status' => Pointage::status(Pointage::dayEvents($events, $p['id'], $today)),
             'canBadgeHere' => !empty($member['canBadgeFromPersonalDevice']),
+            'pendingSheet' => $member['pendingSignatureRequest'] ?? null,
             'today' => array_values(array_filter($next, fn($sh) => $sh['date'] === $today)),
             'next' => current(array_filter($next, fn($sh) => $sh['date'] > $today)) ?: null,
         ];
