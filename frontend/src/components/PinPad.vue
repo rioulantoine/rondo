@@ -55,5 +55,5 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   color: var(--ink); font-size: 24px; font-weight: 500; display: grid; place-items: center;
 }
 .key:active { background: var(--tint); }
-.erase { border-color: transparent; color: var(--ink-soft); }
+.erase { border-color: transparent; background: transparent; color: var(--ink-soft); }
 </style>

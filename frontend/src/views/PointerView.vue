@@ -1,11 +1,12 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { LogIn, LogOut, Coffee, CalendarCheck, ChevronLeft, CircleCheck, Tablet } from 'lucide-vue-next'
-import { api, session, initials } from '../api'
+import { api, session } from '../api'
 import { time } from '../format'
 import { toast } from '../toast'
 import PinPad from '../components/PinPad.vue'
 import SignaturePad from '../components/SignaturePad.vue'
+import AppAvatar from '../components/AppAvatar.vue'
 
 const st = ref(null)
 const loadError = ref('')
@@ -143,9 +144,9 @@ async function declareTablet() {
         <ul class="people">
           <li v-for="m in people" :key="m.id">
             <button class="person" @click="choosePerson(m)">
-              <span class="visa">{{ initials(m.name) }}</span>
+              <AppAvatar :name="m.name" :photo="m.photo" :size="64" />
               <span class="p-name">{{ m.name }}</span>
-              <span v-if="STATUS[m.status]" class="caption">{{ STATUS[m.status] }}{{ m.since ? ' depuis ' + time(m.since) : '' }}</span>
+              <span v-if="STATUS[m.status]" class="state" :class="m.status === 'pause' ? 'state-warn' : m.status === 'present' ? 'state-ok' : 'state-neutral'">{{ STATUS[m.status] }}{{ m.since ? ' depuis ' + time(m.since) : '' }}</span>
             </button>
           </li>
         </ul>
@@ -154,7 +155,9 @@ async function declareTablet() {
       <!-- 3. PIN -->
       <section v-else-if="step === 'pin'" class="stack center">
         <button class="btn btn-ghost back" @click="st.kiosk || !self ? (step = 'person') : reset()"><ChevronLeft :size="20" :stroke-width="1.7" /> Retour</button>
-        <h2>{{ actionLabel }} de {{ f.member.name }}</h2>
+        <AppAvatar :name="f.member.name" :photo="f.member.photo" :size="88" />
+        <h2>{{ actionLabel }} de {{ f.member.name.split(' ')[0] }}</h2>
+        <p class="muted">Entre ton code à 4 chiffres.</p>
         <PinPad :error="error" :busy="busy" @complete="onPin" />
       </section>
 
@@ -183,20 +186,19 @@ async function declareTablet() {
 
       <!-- 6. confirmation -->
       <section v-else-if="step === 'done'" class="done panel" role="status">
-        <CircleCheck :size="48" :stroke-width="1.7" class="ok-ico" />
+        <span class="done-face"><AppAvatar :name="f.member.name" :photo="f.member.photo" :size="88" /><CircleCheck :size="30" :stroke-width="2" class="ok-ico" /></span>
         <p class="done-title">{{ done.label }} notée à <span class="data">{{ done.at }}</span></p>
         <p class="muted">{{ done.offSchedule ? 'En attente de validation par le responsable.' : `Bon service, ${done.name}.` }}</p>
         <button class="btn btn-secondary" @click="reset">Terminé</button>
       </section>
 
       <section v-if="step === 'action'" class="panel pad">
-        <h2 class="sub">Présents <span class="data caption">{{ present.length }}</span></h2>
+        <h2 class="sub">Présents <span class="count">{{ present.length }}</span></h2>
         <ul class="register">
           <li v-for="m in present" :key="m.id" class="pres">
-            <span class="visa">{{ initials(m.name) }}</span>
-            <span class="grow">{{ m.name }}</span>
-            <span v-if="m.status === 'pause'" class="state state-warn">En pause</span>
-            <span class="data caption">depuis {{ time(m.arrivedAt || m.since) }}</span>
+            <AppAvatar :name="m.name" :photo="m.photo" :size="40" />
+            <span class="grow pres-txt"><span class="p-name">{{ m.name }}</span><span class="caption">Depuis <span class="data">{{ time(m.arrivedAt || m.since) }}</span></span></span>
+            <span class="state" :class="m.status === 'pause' ? 'state-warn' : 'state-ok'">{{ m.status === 'pause' ? 'En pause' : 'En service' }}</span>
           </li>
         </ul>
         <p v-if="!present.length" class="muted empty">Personne n'a encore pointé aujourd'hui.</p>
@@ -207,13 +209,13 @@ async function declareTablet() {
 
 <style scoped>
 .head { display: flex; justify-content: space-between; align-items: baseline; }
-.clock { font-size: 28px; line-height: 32px; color: var(--sea-deep); }
+.clock { font-size: 34px; line-height: 40px; font-weight: 600; color: var(--sea-deep); }
 .actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 /* geste répété cent fois par jour : pas d'animation, juste l'état pressé */
 .action {
-  min-height: 120px; display: grid; place-items: center; align-content: center; gap: 8px; padding: 16px;
-  border-radius: var(--r-l); border: 1px solid var(--line); background: var(--sand); color: var(--sea-deep);
-  font-size: 18px; font-weight: 600;
+  min-height: 132px; display: grid; place-items: center; align-content: center; gap: 10px; padding: 16px;
+  border-radius: var(--r-xl); border: 1px solid var(--line); background: var(--sand); color: var(--sea-deep);
+  font-size: 18px; font-weight: 650;
 }
 .action.primary { background: var(--sea-deep); color: var(--on-sea); border-color: var(--sea-deep); }
 .action:active { background: var(--tint); }
@@ -226,19 +228,23 @@ async function declareTablet() {
 .back { justify-self: start; padding: 0 8px; margin: -8px 0 -8px -8px; font-weight: 500; }
 .center { justify-items: center; text-align: center; }
 .center .back { justify-self: start; }
-.people { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
-.person { width: 100%; min-height: 112px; display: grid; justify-items: start; align-content: start; gap: 4px; padding: 14px; text-align: left; background: var(--sand); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-l); }
+.people { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.person { width: 100%; min-height: 168px; display: grid; justify-items: center; align-content: center; gap: 6px; padding: 18px 10px; text-align: center; background: var(--sand); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-xl); }
 .person:active { background: var(--tint); }
-.person .visa { width: 40px; height: 40px; font-size: 14px; margin-bottom: 6px; }
+.person .avatar { margin-bottom: 6px; }
 .p-name { font-weight: 600; }
 .wrap { white-space: normal; border-radius: var(--r-m); padding: 10px 14px; line-height: 20px; }
 .row-btns { display: flex; gap: 10px; }
 .grow { flex: 1; }
-.done { display: grid; justify-items: center; gap: 10px; padding: 32px 20px; text-align: center; }
+.done { display: grid; justify-items: center; gap: 10px; padding: 36px 20px; text-align: center; }
+.done-face { position: relative; margin-bottom: 6px; }
+.done-face .ok-ico { position: absolute; right: -6px; bottom: -2px; background: var(--sand); border-radius: 50%; }
 .ok-ico { color: var(--ok); }
 .done-title { font-size: 20px; line-height: 26px; font-weight: 600; color: var(--sea-deep); }
 .sub { display: flex; justify-content: space-between; align-items: baseline; padding-top: 14px; font-size: 16px; }
-.pres { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.pres { display: flex; align-items: center; gap: 12px; min-height: 64px; }
+.pres-txt { display: grid; gap: 1px; }
+.count { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 999px; background: var(--tint); color: var(--accent-deep); font-size: 13px; font-weight: 650; }
 .empty { padding: 8px 0 16px; }
 @media (min-width: 700px) { .actions { grid-template-columns: repeat(4, 1fr); } }
 </style>
