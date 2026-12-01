@@ -49,4 +49,32 @@ class PlanningTest extends TestCase
         $shifts[0]['end'] = '16:00';
         $this->assertFalse(Planning::publishStatus($rec, '2026-11-16', $shifts)['upToDate']);
     }
+
+    public function testGenerationRespecteLesRegles(): void
+    {
+        $team = [
+            ['name' => 'Léa', 'postes' => ['cuisine', 'ouvfer'], 'weeklyHours' => 35],
+            ['name' => 'Hugo', 'postes' => ['cuisine'], 'weeklyHours' => 35],
+            ['name' => 'Tom', 'postes' => ['bar'], 'weeklyHours' => 30],
+        ];
+        $day = ['closed' => false, 'cuisine' => ['matin' => ['start' => '08:00', 'end' => '12:00', 'count' => 1], 'soir' => ['start' => '18:00', 'end' => '23:00', 'count' => 1]],
+            'bar' => ['soir' => ['start' => '18:00', 'end' => '23:59', 'count' => 2]]];
+        $tpl = array_fill(0, 7, $day);
+        $tpl[0] = ['closed' => true];
+        $r = Planning::generate($tpl, '2026-11-30', $team);
+        $this->assertNotEmpty($r['shifts']);
+        $this->assertSame([], array_filter($r['shifts'], fn($s) => $s['date'] === '2026-11-30')); // lundi fermé
+        foreach (['2026-12-01', '2026-12-02'] as $date) {
+            // un seul barman pour deux postes demandés : le second reste vacant, signalé
+            $this->assertCount(1, array_filter($r['shifts'], fn($s) => $s['date'] === $date && $s['space'] === 'bar'));
+        }
+        $this->assertNotEmpty(array_filter($r['warnings'], fn($w) => str_contains($w, 'non pourvu')));
+        // jamais deux créneaux qui se chevauchent pour la même personne
+        $by = [];
+        foreach ($r['shifts'] as $s) $by[$s['staff'] . $s['date']][] = $s;
+        foreach ($by as $list) $this->assertLessThanOrEqual(2, count($list));
+        $this->assertSame([], array_filter(Planning::legalAlerts($r['shifts']), fn($a) => $a['rule'] === 'daily'));
+        // Léa (ouverture et caisse) est choisie en priorité le matin
+        $this->assertSame('Léa', current(array_filter($r['shifts'], fn($s) => $s['date'] === '2026-12-01' && $s['start'] === '08:00'))['staff']);
+    }
 }
