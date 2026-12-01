@@ -7,6 +7,7 @@ import { toast } from '../toast'
 import PinPad from '../components/PinPad.vue'
 import SignaturePad from '../components/SignaturePad.vue'
 import AppAvatar from '../components/AppAvatar.vue'
+import { queue, enqueue } from '../offline'
 
 const st = ref(null)
 const loadError = ref('')
@@ -82,16 +83,22 @@ function captureGeo() {
 async function submit() {
   busy.value = true
   error.value = ''
+  const body = { memberId: f.value.member.id, pin: f.value.pin, type: f.value.type, signature: f.value.signature, justification: f.value.justification, ...(geo || {}) }
   try {
-    const r = await api('/pointage', {
-      method: 'POST',
-      body: { memberId: f.value.member.id, pin: f.value.pin, type: f.value.type, signature: f.value.signature, justification: f.value.justification, ...(geo || {}) },
-    })
+    const r = await api('/pointage', { method: 'POST', body })
     done.value = { label: r.label, at: time(r.event.ts), name: f.value.member.name.split(' ')[0], offSchedule: r.event.offSchedule }
     step.value = 'done'
     load()
     resetTimer = setTimeout(reset, 6000)
   } catch (e) {
+    if (e.status === 0) {
+      // pas de réseau : le badgeage est gardé et part tout seul au retour de la connexion
+      enqueue(body, `${actionLabel.value} de ${f.value.member.name.split(' ')[0]}`)
+      done.value = { label: actionLabel.value, at: time(new Date().toISOString()), name: f.value.member.name.split(' ')[0], queued: true }
+      step.value = 'done'
+      resetTimer = setTimeout(reset, 6000)
+      return
+    }
     error.value = e.message
     if (e.code === 'pin') step.value = 'pin'
     else if (e.code === 'hors_planning') step.value = 'justif'
@@ -119,6 +126,7 @@ async function declareTablet() {
       <p class="clock data" aria-live="off">{{ now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }) }}</p>
     </div>
     <p v-if="loadError" class="error-text" role="alert">{{ loadError }}</p>
+    <p v-if="queue.length" class="state state-warn wait" role="status">{{ queue.length }} pointage{{ queue.length > 1 ? 's' : '' }} en attente de réseau</p>
 
     <template v-if="st">
       <!-- 1. action -->
@@ -188,7 +196,7 @@ async function declareTablet() {
       <section v-else-if="step === 'done'" class="done panel" role="status">
         <span class="done-face"><AppAvatar :name="f.member.name" :photo="f.member.photo" :size="88" /><CircleCheck :size="30" :stroke-width="2" class="ok-ico" /></span>
         <p class="done-title">{{ done.label }} notée à <span class="data">{{ done.at }}</span></p>
-        <p class="muted">{{ done.offSchedule ? 'En attente de validation par le responsable.' : `Bon service, ${done.name}.` }}</p>
+        <p class="muted">{{ done.queued ? 'Pas de réseau : ce pointage sera envoyé automatiquement dès le retour de la connexion. Garde cette page ouverte.' : done.offSchedule ? 'En attente de validation par le responsable.' : `Bon service, ${done.name}.` }}</p>
         <button class="btn btn-secondary" @click="reset">Terminé</button>
       </section>
 
@@ -209,6 +217,7 @@ async function declareTablet() {
 
 <style scoped>
 .head { display: flex; justify-content: space-between; align-items: baseline; }
+.wait { justify-self: start; }
 .clock { font-size: 34px; line-height: 40px; font-weight: 600; color: var(--sea-deep); }
 .actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 /* geste répété cent fois par jour : pas d'animation, juste l'état pressé */
