@@ -3,9 +3,19 @@ use Rondo\{App, Clock, Team};
 
 // Connexion en deux temps, comme la v1 : l'établissement (code + mot de passe), puis la personne (PIN).
 
+/** Couleurs du restaurant ; une lecture ratée ne doit jamais faire échouer la session. */
+function session_theme(string $code): ?array
+{
+    try {
+        return App::store()->get("reservation:$code:theme");
+    } catch (Throwable) {
+        return null;
+    }
+}
+
 Flight::route('GET /api/session', function () {
     Flight::json([
-        'restaurant' => isset($_SESSION['code']) ? ['code' => $_SESSION['code'], 'name' => $_SESSION['name']] : null,
+        'restaurant' => isset($_SESSION['code']) ? ['code' => $_SESSION['code'], 'name' => $_SESSION['name'], 'theme' => session_theme($_SESSION['code'])] : null,
         'person' => $_SESSION['person'] ?? null,
     ]);
 });
